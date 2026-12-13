@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Loan Prepayment Savings Calculator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; max-width: 680px; margin: 32px auto; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    h1 { font-size: 1.4rem; margin: 0 0 6px; }
+    p.sub { color: #475569; font-size: 0.92rem; margin: 0 0 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+    .presets { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    button { background: #0f172a; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+    button.alt { background: #e2e8f0; color: #0f172a; }
+    .insight { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 14px; border-radius: 10px; font-size: 0.95rem; line-height: 1.45; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+    .stat { background: #f1f5f9; padding: 10px; border-radius: 8px; }
+    .stat span { display: block; font-size: 0.75rem; color: #475569; }
+    .stat strong { font-size: 1rem; }
+    .log { font-size: 0.78rem; color: #64748b; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Home Loan Prepayment Savings Calculator</h1>
+    <p class="sub">See how small extra monthly payments cut years off your home loan and save lakhs in interest.</p>
+    <div class="grid">
+      <div><label>Loan Amount (₹)</label><input id="principal" type="number" value="5000000" /></div>
+      <div><label>Interest Rate (% p.a.)</label><input id="rate" type="number" step="0.1" value="8.5" /></div>
+      <div><label>Tenure (Years)</label><input id="years" type="number" value="20" /></div>
+      <div><label>Extra Monthly Prepayment (₹)</label><input id="extra" type="number" value="5000" /></div>
+    </div>
+    <div class="presets">
+      <button onclick="calculate('manual')">Calculate Savings</button>
+      <button class="alt" onclick="setExtra(2000)">+₹2,000/mo</button>
+      <button class="alt" onclick="setExtra(5000)">+₹5,000/mo</button>
+      <button class="alt" onclick="setExtra(10000)">+₹10,000/mo</button>
+    </div>
+    <div id="result" class="insight"></div>
+    <div class="stats" id="stats"></div>
+    <div class="log" id="analytics"></div>
+  </div>
+
+  <script>
+    const fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+    let runs = Number(localStorage.getItem('calc_runs') || 0);
+
+    function setExtra(val) {
+      document.getElementById('extra').value = val;
+      calculate('preset_' + val);
+    }
+
+    function simulate(P, annualRate, years, extraMonthly) {
+      const r = annualRate / 12 / 100;
+      const n = years * 12;
+      const emi = P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+      let bal = P, months = 0, totalInterest = 0;
+      while (bal > 0.5 && months < 600) {
+        const interest = bal * r;
+        let principalPaid = (emi + extraMonthly) - interest;
+        if (principalPaid <= 0) break;
+        if (principalPaid > bal) principalPaid = bal;
+        bal -= principalPaid;
+        totalInterest += interest;
+        months++;
+      }
+      return { emi, months, totalInterest };
+    }
+
+    function calculate(source) {
+      const P = Number(document.getElementById('principal').value);
+      const rate = Number(document.getElementById('rate').value);
+      const years = Number(document.getElementById('years').value);
+      const extra = Number(document.getElementById('extra').value) || 0;
+
+      const base = simulate(P, rate, years, 0);
+      const prepay = simulate(P, rate, years, extra);
+      const interestSaved = Math.max(0, base.totalInterest - prepay.totalInterest);
+      const monthsSaved = Math.max(0, base.months - prepay.months);
+
+      document.getElementById('result').innerHTML =
+        `Paying <strong>${fmt(extra)}/month</strong> extra saves you <strong>${fmt(interestSaved)}</strong> in interest and closes your loan <strong>${(monthsSaved / 12).toFixed(1)} years (${monthsSaved} months)</strong> early.`;
+
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><span>Standard EMI</span><strong>${fmt(base.emi)}/mo</strong></div>
+        <div class="stat"><span>Total Interest Saved</span><strong>${fmt(interestSaved)}</strong></div>
+        <div class="stat"><span>New Loan Tenure</span><strong>${(prepay.months / 12).toFixed(1)} yrs</strong></div>
+      `;
+
+      runs++;
+      localStorage.setItem('calc_runs', runs);
+      document.getElementById('analytics').textContent = `Session runs: ${runs} | Last action: ${source}`;
+    }
+
+    calculate('initial_load');
+  </script>
+</body>
+</html>
